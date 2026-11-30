@@ -39,6 +39,12 @@
      Nessun programma di riferimento (skill hypertrophy-training: 92 prescrizioni) scende sotto 2 serie.
      Nella seconda parte, se di un esercizio resta una serie sola, quella si può fare. */
   var MIN_SERIE = 2;
+  /* Esercizi principali (campo «base» in dati.js, dal 30/11/2026): Floor Press, Zercher, RDL, OHP, Bulgarian. Sono
+     quelli dove si progredisce col carico: se spariscono ogni volta che la seduta è tagliata, il carico non sale più
+     (a 45′ il Giorno A toglieva il Floor Press e teneva i push-up). Da BASE_MIN minuti in su non scendono sotto il
+     minimo di serie; si taglia prima tutto il resto. Se non ci sta nemmeno così, vale il calcolo normale. */
+  var BASE_MIN = 30;
+  var BASE_COSTO = 0.05;   // ...purché tenerli non costi più di 5 punti di stimolo rispetto al calcolo libero
 
   /* ---------- modello dello stimolo ---------- */
   // Rendimenti decrescenti: g(x) = ln(1 + x/0.3), tarata su Krieger 2010
@@ -202,7 +208,7 @@
         var s0 = sb.ex[i];
         if (s0.myo) out.push(function (s) { s.blocchi[bi].ex[i] = { n: 0, myo: false }; });
         else if (s0.n > minimo(g0, e)) out.push(function (s) { s.blocchi[bi].ex[i].n--; });
-        else if (s0.n > 0) out.push(function (s) { s.blocchi[bi].ex[i].n = 0; });       // sotto il minimo: via tutto
+        else if (s0.n > 0 && !(g0._base && e.base)) out.push(function (s) { s.blocchi[bi].ex[i].n = 0; });       // sotto il minimo: via tutto
       });
     });
     return out;
@@ -225,8 +231,8 @@
   }
 
   /* ---------- ottimizzazione ---------- */
-  function ottimizza(g0, budget, pri, pieni, base) {
-    var st = statoPieno(g0);
+  function ottimizza(g0, budget, pri, pieni, base, st0) {
+    var st = st0 || statoPieno(g0);
     var T = tempoTotale(g0, st), P = punteggio(g0, st, pieni, pri, base);
 
     // 1) taglia: la mossa con piu' secondi risparmiati per punto di stimolo perso
@@ -258,6 +264,55 @@
     return { st: st, T: T, P: P, pieni: pieni };
   }
 
+  /* Ritocco dopo il calcolo «goloso»: prova a togliere una cosa e a riempire di nuovo il tempo; se lo stimolo sale,
+     tiene il cambio. Serve coi principali bloccati, dove il taglio da solo a volte sceglie una strada peggiore
+     (più minuti, meno stimolo). Al massimo 3 giri. */
+  function migliora(g0, budget, pri, pieni, base, o) {
+    for (var giro = 0; giro < 3; giro++) {
+      var meglio = null;
+      mosseTaglio(g0, o.st).forEach(function (mv) {
+        var s2 = clone(o.st); mv(s2);
+        var o2 = ottimizza(g0, budget, pri, pieni, base, s2);
+        if (o2.T <= budget && o2.P > (meglio || o).P + 1e-6) meglio = o2;
+      });
+      if (!meglio) break;
+      o = meglio;
+    }
+    return o;
+  }
+
+  /* Esercizi principali protetti (BASE_MIN). sceltaBase(m): il piano per m minuti coi principali (tre partenze e un
+     ritocco: il taglio «goloso», coi principali bloccati, a volte sbaglia strada), oppure il calcolo libero se tenerli
+     costa più di BASE_COSTO. pianoBase(m): il migliore tra sceltaBase(m) e pianoBase(m − 1), che ci sta comunque:
+     così da BASE_MIN in su un minuto in più non toglie mai stimolo. I risultati restano in memoria per giorno e opzioni
+     (lo slider ricalcola spesso). */
+  var CACHE = typeof WeakMap !== "undefined" ? new WeakMap() : null;
+  function sceltaBase(g0, m, pri, pieni, base) {
+    var libero = ottimizza(g0, m * 60, pri, pieni, base), o = null;
+    var gb = Object.assign({}, g0); gb._base = true;
+    var conBase = function (st) {
+      var s2 = clone(st);
+      gb.blocchi.forEach(function (b, bi) { b.ex.forEach(function (e, ei) { var x = s2.blocchi[bi].ex[ei]; if (e.base && e.n > 0 && x.n < minimo(gb, e)) x.n = minimo(gb, e); }); });
+      return s2;
+    };
+    var c = [ottimizza(gb, m * 60, pri, pieni, base), ottimizza(gb, m * 60, pri, pieni, base, conBase(zero(gb))),
+      ottimizza(gb, m * 60, pri, pieni, base, conBase(libero.st))]
+      .filter(function (x) { return x.T <= m * 60; })
+      .sort(function (a, b) { return b.P - a.P; });
+    if (c[0]) o = migliora(gb, m * 60, pri, pieni, base, c[0]);
+    if (o && o.P < libero.P - BASE_COSTO) o = null;     // seduta cortissima per il tuo ritmo: calcolo libero
+    return o || libero;
+  }
+  function pianoBase(gKey, g0, m, pri, pieni, base, opz) {
+    var k = JSON.stringify([m, pri, opz && opz.cambio, opz && opz.ritmo, opz && opz.min2, opz && opz.fatto]);
+    var mem = null;
+    if (CACHE) { mem = CACHE.get(gKey); if (!mem) { mem = {}; CACHE.set(gKey, mem); } if (mem[k]) return clone(mem[k]); }
+    var o = sceltaBase(g0, m, pri, pieni, base);
+    if (m > BASE_MIN) { var prima = pianoBase(gKey, g0, m - 1, pri, pieni, base, opz); if (prima.P > o.P + 1e-9) o = prima; }
+    if (mem) mem[k] = clone(o);
+    return o;
+  }
+
   /* ---------- risultato leggibile ---------- */
   // Per eccesso, sempre: cosi' la durata piena arrotondata (es. 56,2 → 57) contiene davvero tutta
   // la seduta, e lo slider al massimo non taglia nulla.
@@ -287,7 +342,7 @@
   }
 
   function calcola(g0, budgetMin, pri, opz) {
-    var pieni = volumi(g0, statoPieno(g0)), base = null;
+    var g00 = g0, pieni = volumi(g0, statoPieno(g0)), base = null;
     if (opz && (opz.cambio || opz.min2 === false || opz.ritmo)) {
       g0 = Object.assign({}, g0); g0._cambio = opz.cambio; if (opz.min2 === false) g0._min2 = false;
       if (opz.ritmo) g0._ritmo = opz.ritmo;
@@ -295,7 +350,8 @@
     if (opz && opz.fatto) { var tf = togliFatto(g0, opz.fatto); g0 = tf.g; base = tf.base; }
     var pieno = statoPieno(g0);
     var tPieno = tempoTotale(g0, pieno);
-    var o = ottimizza(g0, budgetMin * 60, pri, pieni, base);
+    var o = budgetMin >= BASE_MIN && !(opz && opz.base === false) && budgetMin * 60 < tPieno ?
+      pianoBase(g00, g0, Math.floor(budgetMin), pri, pieni, base, opz) : ottimizza(g0, budgetMin * 60, pri, pieni, base);
     o.pieni = pieni;
     var mis = (opz && opz.misura) || pri;
     var st = o.st, x = volumi(g0, st, base);
@@ -353,6 +409,6 @@
     if (opz && opz.cambio) { g0 = Object.assign({}, g0); g0._cambio = opz.cambio; }
     return parti(g0, st);
   }
-  var API = { calcola: calcola, g: g, tempoPiano: tempoPiano, costanti: { MYO_EQ: MYO_EQ, MYO_MINI: MYO_MINI, TETTO: TETTO, MIN_SERIE: MIN_SERIE, RITMO0: RITMO0 } };
+  var API = { calcola: calcola, g: g, tempoPiano: tempoPiano, costanti: { BASE_MIN: BASE_MIN, BASE_COSTO: BASE_COSTO, MYO_EQ: MYO_EQ, MYO_MINI: MYO_MINI, TETTO: TETTO, MIN_SERIE: MIN_SERIE, RITMO0: RITMO0 } };
   if (typeof module !== "undefined") module.exports = API; else root.TempoSmart = API;
 })(this);

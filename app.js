@@ -147,7 +147,7 @@
     // le priorità con cui è stata calcolata: così la seduta resta uguale fino alla fine, qualunque cosa succeda allo storico
     if (!s.pri) s.pri = priOggi();
     if (!s.cambio && !Object.keys(s.ex).length) s.cambio = cambioOra();
-    if (!s.regole && !Object.keys(s.ex).length) s.regole = 27;     // minimo 2 serie per esercizio
+    if (!s.regole && !Object.keys(s.ex).length) s.regole = 28;     // 27: minimo 2 serie · 28: esercizi principali protetti
     if (!s.ritmo && !Object.keys(s.ex).length) s.ritmo = ritmoOra().ritmo;
     if (R) { s.budget = budget; s.minuti = R.minuti; s.stimolo = Math.round(R.stimolo * 100); s.pieno = full; }
     return s;
@@ -214,6 +214,7 @@
     // le sedute iniziate prima del 23/11 (v27) restano come sono nate: anche esercizi da 1 serie
     var s = SEDUTE[sid()];
     if (s && s.ex && Object.keys(s.ex).length && !s.regole) o.min2 = false;
+    if (s && s.ex && Object.keys(s.ex).length && (s.regole || 0) < 28) o.base = false;
     if (PARTE) o.fatto = Settimana.fattoDi(SEDUTE, partiPrima(), luogo, G());
     return o;
   }
@@ -239,6 +240,7 @@
     var g = giornoDi(s); if (!g) return null;
     var o = { misura: PRIORITA, cambio: s.cambio || null, ritmo: s.ritmo || 1 };
     if (!s.regole) o.min2 = false;
+    if ((s.regole || 0) < 28) o.base = false;
     if (s.origine) o.fatto = Settimana.fattoDi(SEDUTE, Settimana.parti(SEDUTE, s.origine).filter(function (x) { var y = SEDUTE[x]; return !y.parte || y.parte < s.parte; }), s.tab, g);
     return TempoSmart.calcola(g, s.budget || s.minuti || 999, s.pri || PRIORITA, o);
   }

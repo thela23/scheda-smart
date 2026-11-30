@@ -47,7 +47,13 @@ for (const l of Object.keys(D.SCHEDA.luoghi)) for (const g of D.SCHEDA.luoghi[l]
       casi++;
       const R = M.calcola(g, min, D.PRIORITA, { cambio: C, ritmo: rt, misura: D.PRIORITA });
       if (R.secondi > min * 60 + 1) P(`${n} ×${rt} ${min}′: dura ${(R.secondi / 60).toFixed(1)}′`);
-      if (R.stimolo < prev - 0.005) P(`${n} ×${rt} ${min}′: lo stimolo scende dando più tempo`);
+      // a BASE_MIN entrano per forza gli esercizi principali: lì lo stimolo può scendere, ma al massimo di BASE_COSTO
+      const tol = min === M.costanti.BASE_MIN ? M.costanti.BASE_COSTO + 0.01 : 0.005;
+      if (R.stimolo < prev - tol) P(`${n} ×${rt} ${min}′: lo stimolo scende dando più tempo`);
+      // da BASE_MIN in su, al ritmo di partenza, gli esercizi principali ci sono sempre (almeno 2 serie)
+      if (l === "casa" && rt === R0 && min >= M.costanti.BASE_MIN) R.blocchi.forEach(b => b.ex.forEach(x => {
+        if (x.e.base && x.n < Math.min(2, x.e.n)) P(`${n} ${min}′: ${x.e.name} tolto (${x.n} serie)`);
+      }));
       prev = R.stimolo;
       if (rt > 1) {
         const piano = M.calcola(g, min, D.PRIORITA, { cambio: C, ritmo: 1, misura: D.PRIORITA });

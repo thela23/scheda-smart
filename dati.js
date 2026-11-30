@@ -10,6 +10,7 @@
  *   paio  quale coppia di manubri: "metallo" (impugnatura 2 kg, solo dischi normali) o "leggeri" (plastica,
  *         ~0 kg, prende anche i dischi piccoli da 2,5 e 1,25). Serve nelle superserie con due carichi diversi:
  *         si preparano tutte e due le coppie prima di partire (dal 16/10/2026)
+ *   base  true = esercizio principale (progressione col carico): da 30′ in su il motore non lo toglie (dal 30/11/2026)
  *   manubri  1 se l'esercizio usa un manubrio solo (rematore, single-leg RDL); se manca sono 2. Serve a dischi.js
  *         per sapere quanti dischi servono (dal 20/11/2026)
  * Blocco: rest = recupero in secondi · ramp = secondi di ramp-up se il blocco ha il primo bilanciere
@@ -18,7 +19,7 @@
  * Rinominare un esercizio spezza il suo storico (la chiave e' derivata dal nome).
  */
 var SCHEDA = {
-  versione: "v9 · 30/11/2026",
+  versione: "v9.1 · 30/11/2026",
   luoghi: {
     casa: {
       label: "Casa",
@@ -30,12 +31,12 @@ var SCHEDA = {
       giorni: [
         { id: "A", nome: "Giorno A", sub: "Quadricipiti + Spinta orizzontale", hue: "a", blocchi: [
           { rest: 90, ramp: 150, ex: [
-            { name: "Zercher Squat bilanciere", v: "w0dsCp3edNc", n: 3, reps: "6–8", r: 7, k: "bil", load: "60 kg", rir: "1–2",
+            { name: "Zercher Squat bilanciere", base: true, v: "w0dsCp3edNc", n: 3, reps: "6–8", r: 7, k: "bil", load: "60 kg", rir: "1–2",
               m: { quadricipiti: 1, glutei: 0.5, core: 0.5 } },
             { name: "Alzate laterali", paio: "leggeri", v: "nnH63icHYXY", n: 3, reps: "12–15", r: 13, k: "iso", myo: true, load: "7 kg", rir: "0–1",
               cue: "Gomiti appena piegati, sali fino alle spalle, scendi in 2 s.", m: { spalle_lat: 1 } } ] },
           { rest: 90, ex: [
-            { name: "Floor Press manubri", paio: "metallo", v: "AqYFvc9t_vU", n: 4, reps: "8–10", r: 9, k: "man", load: "24 kg/man", rir: "1–2",
+            { name: "Floor Press manubri", base: true, paio: "metallo", v: "AqYFvc9t_vU", n: 4, reps: "8–10", r: 9, k: "man", load: "24 kg/man", rir: "1–2",
               m: { petto: 1, tricipiti: 0.5, spalle_ant: 0.5 } },
             { name: "Rematore manubrio singolo", paio: "metallo", manubri: 1, v: "nMFCMNKnLgQ", n: 3, reps: "8–10/lato", r: 9, side: true, k: "man", load: "24 kg", rir: "1–2",
               m: { dorsali: 1, bicipiti: 0.5, spalle_post: 0.5 } } ] },
@@ -51,12 +52,12 @@ var SCHEDA = {
 
         { id: "B", nome: "Giorno B", sub: "Femorali/Glutei + Spinta verticale", hue: "b", blocchi: [
           { rest: 90, ramp: 150, ex: [
-            { name: "Stacco Rumeno (RDL) bilanciere", v: "uhghy9pFIPY", n: 3, reps: "8–10", r: 9, k: "bil", load: "60 kg", rir: "1–2",
+            { name: "Stacco Rumeno (RDL) bilanciere", base: true, v: "uhghy9pFIPY", n: 3, reps: "8–10", r: 9, k: "bil", load: "60 kg", rir: "1–2",
               m: { femorali: 1, glutei: 0.5 } },
             { name: "Calf Raise in piedi", paio: "metallo", v: "H6WptvjXkgw", n: 3, reps: "15–20", r: 17, k: "iso", myo: true, load: "24 kg tot", rir: "0–1",
               cue: "Su un gradino: tallone giù fino al massimo allungamento, pausa 1 s in basso.", m: { polpacci: 1 } } ] },
           { rest: 90, ex: [
-            { name: "Overhead Press bilanciere", v: "bMksDb5a3P0", n: 3, reps: "6–8", r: 7, k: "bil", load: "40 kg", rir: "1–2",
+            { name: "Overhead Press bilanciere", base: true, v: "bMksDb5a3P0", n: 3, reps: "6–8", r: 7, k: "bil", load: "40 kg", rir: "1–2",
               m: { spalle_ant: 1, tricipiti: 0.5, spalle_lat: 0.5 } },
             { name: "Chin-up", v: "e1YSApl-QcM", n: 3, reps: "6–10", r: 8, k: "corpo", load: "corpo libero", rir: "1–2",
               cue: "Presa supina.", m: { dorsali: 1, bicipiti: 0.5 } },
@@ -76,7 +77,7 @@ var SCHEDA = {
 
         { id: "C", nome: "Giorno C", sub: "Gambe unilaterali + Braccia/Spalle", hue: "c", blocchi: [
           { rest: 90, ex: [
-            { name: "Bulgarian Split Squat", paio: "metallo", v: "hiLF_pF3EJM", n: 3, reps: "8–10/gamba", r: 9, side: true, k: "man", load: "2 × 10 kg", rir: "1–2",
+            { name: "Bulgarian Split Squat", base: true, paio: "metallo", v: "hiLF_pF3EJM", n: 3, reps: "8–10/gamba", r: 9, side: true, k: "man", load: "2 × 10 kg", rir: "1–2",
               m: { quadricipiti: 1, glutei: 0.5 } },
             { name: "Trazioni presa prona", v: "MhokcbRLP5w", n: 3, reps: "6–10", r: 8, k: "corpo", load: "corpo libero", rir: "1–2",
               m: { dorsali: 1, bicipiti: 0.5 } } ] },
