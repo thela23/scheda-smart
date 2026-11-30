@@ -14,10 +14,20 @@
 
   /* ---------- modello del tempo (secondi) ---------- */
   var RT = { bil: 4, man: 3.5, iso: 3, corpo: 3, core: 2.5 };     // durata di una ripetizione
-  var SETUP = { bil: 60, man: 30, iso: 15, corpo: 15, core: 10 };  // preparare il blocco (dischi!)
-  var TRANS = 15;      // passaggio da un esercizio all'altro della superserie
-  var FRIZIONE = 10;   // acqua, sistemarsi, respirare: per ogni serie
+  /* Dal 30/11/2026 (v28) i tempi «morti» sono più realistici: Francesco ha misurato che le sedute stimate 50′ gli
+     durano 90′ e quelle da 15′ 20–30′. I dischi da montare e smontare tra un blocco e l'altro li conta dischi.js
+     (opz.cambio, secondi per ogni coppia di blocchi), qui resta solo prendere l'attrezzo e mettersi in posizione. */
+  var SETUP = { bil: 30, man: 15, iso: 10, corpo: 10, core: 10 };  // prendere l'attrezzo, sistemare il posto
+  var TRANS = 20;      // passaggio da un esercizio all'altro della superserie
+  // per ogni serie: mettersi in posizione (Zercher e Floor Press partono da terra, niente rack), segnare le
+  // ripetizioni nell'app, bere, respirare
+  var FRIZIONE = { bil: 30, man: 25, iso: 15, corpo: 15, core: 10 };
   var CAMBIO = 30;     // spostarsi al blocco successivo
+  /* Ritmo personale (opz.ritmo, dal 30/11/2026): moltiplica tutto il tempo che NON è recupero (lavoro, dischi,
+     mettersi in posizione, riscaldamento). I recuperi no: li scandisce il timer dell'app. L'app lo misura dalle
+     sedute vere (ora di ogni serie segnata) e, finché non ne ha, parte da RITMO0, tarato sui tempi che Francesco
+     ha riferito il 30/11/2026. */
+  var RITMO0 = 1.7;
   var RISC_PIENO = 180, RISC_BREVE = 90;
   var MYO_MINI = 3;    // mini-serie dopo quella di attivazione
   var MYO_PAUSA = 15;  // respiri tra le mini-serie
@@ -57,11 +67,12 @@
     return pesante ? 60 : 30;
   }
 
-  function tempoBlocco(b, sb, st) {
+  // → { a: secondi che non sono recupero (a ritmo 1), r: secondi di recupero e pause myo }
+  function partiBlocco(b, sb) {
     var att = [];
     b.ex.forEach(function (e, i) { if (sb.ex[i].n > 0) att.push({ e: e, s: sb.ex[i] }); });
-    if (!att.length) return 0;
-    var t = CAMBIO + Math.max.apply(null, att.map(function (a) { return SETUP[a.e.k]; }));
+    if (!att.length) return { a: 0, r: 0 };
+    var t = CAMBIO + Math.max.apply(null, att.map(function (a) { return SETUP[a.e.k]; })), rp = 0;
     var dritti = att.filter(function (a) { return !a.s.myo; });
     var myo = att.filter(function (a) { return a.s.myo; });
     var giri = Math.max(myo.length ? 1 : 0, Math.max.apply(null, dritti.map(function (a) { return a.s.n; }).concat([0])));
@@ -72,16 +83,21 @@
       if (r === 0 && !dritti.length) {
         // tutto il blocco in myo: attivazioni in fila, poi mini-serie alternate
         t += qui.reduce(function (s, a) { return s + lavoro(a.e) * 1.1; }, 0) + TRANS * (qui.length - 1);
-        t += MYO_MINI * (qui.reduce(function (s, a) { return s + mini(a.e); }, 0) + MYO_PAUSA);
+        t += MYO_MINI * qui.reduce(function (s, a) { return s + mini(a.e); }, 0); rp += MYO_MINI * MYO_PAUSA;
       } else {
-        t += qui.reduce(function (s, a) { return s + (a.s.myo ? tempoMyo(a.e) : lavoro(a.e)); }, 0);
+        qui.forEach(function (a) {
+          if (a.s.myo) { t += lavoro(a.e) * 1.1 + MYO_MINI * mini(a.e); rp += MYO_MINI * MYO_PAUSA; }
+          else t += lavoro(a.e);
+        });
         t += TRANS * (qui.length - 1);
       }
-      t += FRIZIONE * qui.length;
-      if (r < giri - 1) t += recupero(b, sb);
+      t += qui.reduce(function (s, a) { return s + FRIZIONE[a.e.k]; }, 0);
+      if (r < giri - 1) rp += recupero(b, sb);
     }
-    return t;
+    return { a: t, r: rp };
   }
+  function ritmo(g0) { return g0._ritmo || 1; }
+  function tempoBlocco(b, sb, st, g0) { var p = partiBlocco(b, sb); return p.a * ritmo(g0 || {}) + p.r; }
 
   /* Il ramp-up va prima del PRIMO bilanciere rimasto nella seduta, qualunque blocco sia:
      se il blocco che lo aveva sparisce, il ramp-up passa al bilanciere successivo. */
@@ -114,11 +130,21 @@
     return out;
   }
 
-  function tempoTotale(g0, st) {
-    return (st.riscPieno ? RISC_PIENO : RISC_BREVE) + tempoRamp(g0, st) +
-      g0.blocchi.reduce(function (s, b, i) { return s + tempoBlocco(b, st.blocchi[i], st); }, 0) +
-      cambiDischi(g0, st).reduce(function (s, x) { return s + x; }, 0);
+  // → { a: non recupero (a ritmo 1), r: recuperi, pre: non recupero prima della fine della prima serie (a ritmo 1) }
+  function parti(g0, st) {
+    var a = (st.riscPieno ? RISC_PIENO : RISC_BREVE) + tempoRamp(g0, st) + cambiDischi(g0, st).reduce(function (s, x) { return s + x; }, 0);
+    var r = 0, pre = (st.riscPieno ? RISC_PIENO : RISC_BREVE) + tempoRamp(g0, st), primo = true;
+    g0.blocchi.forEach(function (b, i) {
+      var p = partiBlocco(b, st.blocchi[i]); a += p.a; r += p.r;
+      if (primo && p.a) {
+        primo = false;
+        var e = b.ex.filter(function (x, j) { return st.blocchi[i].ex[j].n > 0; })[0];
+        pre += CAMBIO + SETUP[e.k] + lavoro(e) + FRIZIONE[e.k];
+      }
+    });
+    return { a: a, r: r, pre: pre };
   }
+  function tempoTotale(g0, st) { var p = parti(g0, st); return p.a * ritmo(g0) + p.r; }
 
   /* serie efficaci per muscolo (base = quelle gia' fatte nelle parti precedenti della seduta) */
   function volumi(g0, st, base) {
@@ -262,7 +288,10 @@
 
   function calcola(g0, budgetMin, pri, opz) {
     var pieni = volumi(g0, statoPieno(g0)), base = null;
-    if (opz && (opz.cambio || opz.min2 === false)) { g0 = Object.assign({}, g0); g0._cambio = opz.cambio; if (opz.min2 === false) g0._min2 = false; }
+    if (opz && (opz.cambio || opz.min2 === false || opz.ritmo)) {
+      g0 = Object.assign({}, g0); g0._cambio = opz.cambio; if (opz.min2 === false) g0._min2 = false;
+      if (opz.ritmo) g0._ritmo = opz.ritmo;
+    }
     if (opz && opz.fatto) { var tf = togliFatto(g0, opz.fatto); g0 = tf.g; base = tf.base; }
     var pieno = statoPieno(g0);
     var tPieno = tempoTotale(g0, pieno);
@@ -282,7 +311,7 @@
     var modifiche = [];
     if (!st.riscPieno) modifiche.push({ t: "Riscaldamento lampo", d: "1:30 invece di 3:00 — solo mobilità specifica." });
     if (!st.rampPieno && bloccoRamp(g0, st) >= 0) modifiche.push({ t: "Ramp-up ridotto", d: "una sola serie leggera prima del bilanciere." });
-    var iRamp = bloccoRamp(g0, st), cd = cambiDischi(g0, st);
+    var iRamp = bloccoRamp(g0, st), cd = cambiDischi(g0, st), prec = -1;
     var blocchi = g0.blocchi.map(function (b, bi) {
       var sb = st.blocchi[bi];
       if (sb.cut) {
@@ -298,8 +327,12 @@
         return { e: e, n: s.n, myo: s.myo, stato: stato };
       });
       var ramp = bi === iRamp ? tempoRamp(g0, st) : 0;
-      var tb = tempoBlocco(b, sb, st);
-      return { rest: recupero(b, sb), restPieno: b.rest, ex: ex, tempo: tb ? tb + ramp + cd[bi] : 0, ramp: ramp, scarico: tb ? cd[bi] : 0 };
+      var tb = tempoBlocco(b, sb, st, g0), rt = ritmo(g0);
+      // scarico: secondi per i dischi prima del blocco (smontare + ricaricare); prec: il blocco fatto subito prima
+      var out = { rest: recupero(b, sb), restPieno: b.rest, ex: ex, tempo: tb ? tb + (ramp + cd[bi]) * rt : 0, ramp: ramp,
+        scarico: tb ? cd[bi] * rt : 0, prec: tb ? prec : -1 };
+      if (tb) prec = bi;
+      return out;
     });
 
     return {
@@ -309,10 +342,17 @@
       stimolo: Math.max(0, Math.min(1, punteggio(g0, st, pieni, mis, base))),
       prima: base ? Math.max(0, Math.min(1, punteggio(g0, zero(g0), pieni, mis, base))) : null,
       muscoli: muscoli, modifiche: modifiche, blocchi: blocchi,
-      riscaldamento: st.riscPieno ? RISC_PIENO : RISC_BREVE
+      riscaldamento: (st.riscPieno ? RISC_PIENO : RISC_BREVE) * ritmo(g0),
+      // per tarare il ritmo sulle sedute vere (ritmo.js): i pezzi del tempo a ritmo 1
+      ritmo: ritmo(g0), parti: parti(g0, st)
     };
   }
 
-  var API = { calcola: calcola, g: g, costanti: { MYO_EQ: MYO_EQ, MYO_MINI: MYO_MINI, TETTO: TETTO, MIN_SERIE: MIN_SERIE } };
+  // i pezzi del tempo di un piano già deciso (stato come in ottimizza), coi dischi di opz.cambio: per i controlli
+  function tempoPiano(g0, st, opz) {
+    if (opz && opz.cambio) { g0 = Object.assign({}, g0); g0._cambio = opz.cambio; }
+    return parti(g0, st);
+  }
+  var API = { calcola: calcola, g: g, tempoPiano: tempoPiano, costanti: { MYO_EQ: MYO_EQ, MYO_MINI: MYO_MINI, TETTO: TETTO, MIN_SERIE: MIN_SERIE, RITMO0: RITMO0 } };
   if (typeof module !== "undefined") module.exports = API; else root.TempoSmart = API;
 })(this);

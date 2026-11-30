@@ -85,10 +85,26 @@ for (const l of Object.keys(D.SCHEDA.luoghi)) for (const g of D.SCHEDA.luoghi[l]
 /* ---------- 4. il motore col tempo per smontare ---------- */
 function cambio(g) {
   const bl = g.blocchi.map(b => b.ex.map(e => ({ e, load: e.load })));
-  return bl.map((a, i) => bl.map((b, j) => j > i ? X.scarico(a, b) : 0));
+  return X.matrice(bl);
 }
 const A = D.SCHEDA.luoghi.casa.giorni[0];
-eq(cambio(A)[0][1], X.costanti.SCARICO, "Casa A: Zercher → Floor nel motore");
+if (!(cambio(A)[0][1] >= X.costanti.SCARICO)) P("Casa A: Zercher → Floor nel motore senza «smonta»");
+// ricaricare: stessi carichi → niente; manubri da 24 a 12 → fermi + dischi; un attrezzo che non si usa resta com'è
+const FX = X.costanti.FERMI, DI = X.costanti.DISCO;
+const floor = [{ e: met, load: "24 kg/man" }], hammer = [{ e: met, load: "12 kg" }], alz = [{ e: pla, load: "7 kg" }];
+const mF = X.ricarica([], floor);
+eq(mF.sec, 2 * (FX.met + DI * 2 * 2), "Floor 24/man da smontati: 2 manubri × (fermi + 2 dischi per lato)");
+eq(X.ricarica(mF.montato, floor).sec, 0, "stessi carichi: niente da fare");
+eq(X.ricarica(mF.montato, [{ e: met1, load: "24 kg" }]).sec, 0, "Floor → Rematore 24: stesso manubrio");
+// 24/man = 10 + 1 per lato, 12 = 5 per lato: si tolgono 10 e 1, si mette 5 → 3 dischi per lato
+eq(X.ricarica(mF.montato, hammer).sec, 2 * (FX.met + DI * 3 * 2), "Floor 24 → Hammer 12");
+const mA = X.ricarica(mF.montato, alz);
+if (!mA.montato.some(p => p.tipo === "met" && p.peso === 24)) P("i manubri di metallo spariscono quando si usano quelli di plastica");
+eq(X.ricarica(mA.montato, floor).sec, 0, "dopo la plastica i manubri di metallo sono ancora a 24");
+// la matrice ha zeri sotto la diagonale e mai valori negativi
+for (const l of ["casa"]) for (const g of D.SCHEDA.luoghi[l].giorni) cambio(g).forEach((r, i) => r.forEach((v, j) => {
+  if (v < 0 || (j <= i && v)) P(`casa ${g.id}: matrice[${i}][${j}] = ${v}`);
+}));
 for (const g of D.SCHEDA.luoghi.casa.giorni) {
   const C = cambio(g), pieno = M.calcola(g, 999, D.PRIORITA, { cambio: C });
   const senza = M.calcola(g, 999, D.PRIORITA);

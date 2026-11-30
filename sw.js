@@ -3,11 +3,11 @@
  * Così ogni versione nuova pubblicata arriva alla prima apertura con la rete, e senza rete l'app parte lo stesso.
  * A ogni pubblicazione alzare VERSIONE (uguale al ?v= degli script in index.html).
  * Funziona solo da https (GitHub Pages) o localhost: dal file locale non si registra e non serve. */
-var VERSIONE = "v27";
+var VERSIONE = "v28";
 var CACHE = "scheda-smart-" + VERSIONE;
 var FILE = [
   "./", "index.html", "manifest.webmanifest",
-  "dati.js?v=27", "motore.js?v=27", "tasti.js?v=27", "sync.js?v=27", "sequenza.js?v=27", "settimana.js?v=27", "dischi.js?v=27", "app.js?v=27",
+  "dati.js?v=28", "motore.js?v=28", "tasti.js?v=28", "sync.js?v=28", "sequenza.js?v=28", "settimana.js?v=28", "dischi.js?v=28", "ritmo.js?v=28", "app.js?v=28",
   "fonts/Gloock-Regular.ttf", "fonts/InstrumentSerif-Italic.ttf", "fonts/Inter-Regular.ttf", "fonts/Inter-Medium.ttf", "fonts/Inter-SemiBold.ttf",
   "icone/apple-touch-icon.png", "icone/icona-192.png", "icone/icona-512.png", "icone/favicon-32.png"
 ];

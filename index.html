@@ -78,7 +78,7 @@ h3{font:400 20px/1.15 var(--serif);margin:0 0 8px;letter-spacing:.005em}
 .hint .parte .btn-sm{margin-top:8px;display:flex;align-items:center;width:fit-content;min-height:40px;padding:0 18px;font-size:13.5px}
 .btn-sm.pri{background:linear-gradient(120deg,var(--accent),var(--accent-2));color:var(--accent-ink);box-shadow:none;font-weight:600}
 .btn-sm.pri:hover{background:linear-gradient(120deg,var(--accent),var(--accent-2));filter:brightness(1.06)}
-.ritardo{font-size:13px;line-height:1.45;color:var(--muted);margin-top:8px}
+.ritardo,.ritmo{font-size:13px;line-height:1.45;color:var(--muted);margin-top:8px}
 .ritardo b{color:var(--ink);font-weight:500}
 
 /* ---------- pannello tempo ---------- */
@@ -509,6 +509,7 @@ body.focus .aggiorna{display:none}
       <div class="presets" id="presets"></div>
       <div class="verdict" id="verdict"></div>
       <div class="ritardo" id="ritardo" hidden></div>
+      <div class="ritmo" id="ritmo" hidden></div>
     </section>
 
     <div class="keyrow startrow">
@@ -595,6 +596,11 @@ body.focus .aggiorna{display:none}
       <p>Nelle sedute corte ogni esercizio ha <b>almeno 2 serie</b> (o è in myo-reps), oppure salta. Una serie sola di tanti
         esercizi varrebbe quasi uguale sulla carta, ma ogni esercizio nuovo chiede riscaldamento e di trovare carico ed
         equilibrio, e una superserie da un giro solo diventa un circuito senza recuperi.</p>
+      <h3 style="margin-top:14px">Minuti <em>veri</em></h3>
+      <p>I minuti sono quelli che ci metti tu, non quelli di un cronometro ideale: contano il tempo per metterti in
+        posizione, segnare le serie e ricaricare i manubri a vite. Sotto i pulsanti vedi il tuo <b>ritmo</b>: l'app
+        salva l'ora di ogni serie che segni e, seduta dopo seduta, lo corregge da sola. Ogni serie ti costa circa
+        3 minuti: per questo la scheda ha meno serie di prima e con <b>45′</b> fai già più dell'80% della seduta completa.</p>
     </div>
 
     <div class="card">
@@ -703,11 +709,12 @@ body.focus .aggiorna{display:none}
   <div class="tb-right"><span class="eyebrow" id="ver3"></span></div>
 </nav>
 
-<script src="dati.js?v=27"></script>
-<script src="motore.js?v=27"></script>
-<script src="tasti.js?v=27"></script>
-<script src="sync.js?v=27"></script>
-<script src="sequenza.js?v=27"></script>
-<script src="settimana.js?v=27"></script>
-<script src="dischi.js?v=27"></script>
-<script src="app.js?v=27"></script>
+<script src="dati.js?v=28"></script>
+<script src="motore.js?v=28"></script>
+<script src="tasti.js?v=28"></script>
+<script src="sync.js?v=28"></script>
+<script src="sequenza.js?v=28"></script>
+<script src="settimana.js?v=28"></script>
+<script src="dischi.js?v=28"></script>
+<script src="ritmo.js?v=28"></script>
+<script src="app.js?v=28"></script>

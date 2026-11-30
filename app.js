@@ -119,6 +119,12 @@
         return '<button type="button" class="chip sug" data-sugkey="' + esc(keys[a.i]) + '" data-sug="' + esc(a.load) + '" data-f="sugk">' + esc(es[a.i].e.name) + ' ' + esc(a.load) + '</button>';
       }).join(" ") : 'cambia uno dei due carichi.') + '</div>';
   }
+  // prima del blocco bi bisogna togliere i dischi di quello fatto subito prima? (il resto del tempo dei dischi è ricaricare)
+  function smonta(bi) {
+    var b = R.blocchi[bi]; if (!b || !b.scarico || b.prec < 0 || !window.Dischi) return false;
+    var es = function (i) { return R.blocchi[i].ex.map(function (x, ei) { return x.n > 0 ? { e: x.e, load: caricoDi(KEYS[i][ei], x.e) } : null; }).filter(Boolean); };
+    return Dischi.scarico(es(b.prec), es(bi)) > 0;
+  }
   function bump(str, d, step) {
     var raw = String(str || ""), m = numMatch(raw);
     if (!m) return raw;
@@ -142,6 +148,7 @@
     if (!s.pri) s.pri = priOggi();
     if (!s.cambio && !Object.keys(s.ex).length) s.cambio = cambioOra();
     if (!s.regole && !Object.keys(s.ex).length) s.regole = 27;     // minimo 2 serie per esercizio
+    if (!s.ritmo && !Object.keys(s.ex).length) s.ritmo = ritmoOra().ritmo;
     if (R) { s.budget = budget; s.minuti = R.minuti; s.stimolo = Math.round(R.stimolo * 100); s.pieno = full; }
     return s;
   }
@@ -173,10 +180,37 @@
     if (!window.Dischi) return null;
     var K = Settimana.chiavi(luogo, G());
     var bl = G().blocchi.map(function (b, bi) { return b.ex.map(function (e, ei) { return { e: e, load: caricoDi(K[bi][ei], e) }; }); });
-    return bl.map(function (a, i) { return bl.map(function (b, j) { return j > i ? Dischi.scarico(a, b) : 0; }); });
+    return Dischi.matrice(bl);     // smontare + ricaricare i manubri e il bilanciere (dal 30/11/2026)
+  }
+  /* Il tuo ritmo (ritmo.js): dalle ultime sedute finite con l'ora delle serie. Si ricalcola solo quando cambiano
+     le sedute. RITMO = { ritmo, n, stima }. */
+  var RITMO = { k: null };
+  function ritmoOra() {
+    // solo le sedute dei giorni prima di oggi: quella in corso non si misura (e il calcolo non si rifà a ogni serie)
+    var oggiS = oggi(), ids = Object.keys(SEDUTE).filter(function (id) { return SEDUTE[id].date < oggiS; });
+    var k = oggiS + "|" + ids.length + "|" + ids.reduce(function (m, id) { return Math.max(m, SEDUTE[id].ts || 0); }, 0);
+    if (RITMO.k === k) return RITMO;
+    var r0 = TempoSmart.costanti.RITMO0, misure = [];
+    ids.filter(function (id) { return Ritmo.durata(SEDUTE[id]) != null; })
+      .sort(function (a, b) { return ordineSedute(SEDUTE[b], SEDUTE[a]); })
+      .slice(0, 12).forEach(function (id) {
+        var s = SEDUTE[id];
+        if (!finita(id)) return;
+        var R1 = calcolaSeduta(s);
+        if (R1) misure.push(Ritmo.rapporto(s, R1.parti));
+      });
+    RITMO = Ritmo.combina(misure, r0); RITMO.k = k;
+    return RITMO;
+  }
+  // il ritmo con cui si calcola questa seduta: quello salvato se è già iniziata (sedute di prima del 30/11: 1)
+  function ritmoSeduta() {
+    var s = SEDUTE[sid()];
+    if (s && s.ritmo) return s.ritmo;
+    if (s && s.ex && Object.keys(s.ex).length) return 1;
+    return ritmoOra().ritmo;
   }
   function opzOggi() {
-    var o = { misura: PRIORITA, cambio: cambioOra() };
+    var o = { misura: PRIORITA, cambio: cambioOra(), ritmo: ritmoSeduta() };
     // le sedute iniziate prima del 23/11 (v27) restano come sono nate: anche esercizi da 1 serie
     var s = SEDUTE[sid()];
     if (s && s.ex && Object.keys(s.ex).length && !s.regole) o.min2 = false;
@@ -199,13 +233,19 @@
   function minimo() { return Math.min(15, full); }
   // la seconda parte si propone solo se vale la pena: almeno +10% di stimolo sulla seduta completa
   // una seduta è finita quando ha tutte le serie del piano con cui è nata (non solo quelle degli esercizi già toccati)
-  function finita(id) {
-    var s = SEDUTE[id]; if (!s || !SCHEDA.luoghi[s.tab]) return true;
-    var g = SCHEDA.luoghi[s.tab].giorni.filter(function (x) { return x.id === s.day; })[0]; if (!g) return true;
-    var o = { misura: PRIORITA, cambio: s.cambio || null };
+  // il piano di una seduta salvata, ricalcolato come è nato (priorità, dischi, regole, ritmo, parti prima)
+  function giornoDi(s) { return SCHEDA.luoghi[s.tab] ? SCHEDA.luoghi[s.tab].giorni.filter(function (x) { return x.id === s.day; })[0] : null; }
+  function calcolaSeduta(s) {
+    var g = giornoDi(s); if (!g) return null;
+    var o = { misura: PRIORITA, cambio: s.cambio || null, ritmo: s.ritmo || 1 };
     if (!s.regole) o.min2 = false;
     if (s.origine) o.fatto = Settimana.fattoDi(SEDUTE, Settimana.parti(SEDUTE, s.origine).filter(function (x) { var y = SEDUTE[x]; return !y.parte || y.parte < s.parte; }), s.tab, g);
-    var r = TempoSmart.calcola(g, s.budget || s.minuti || 999, s.pri || PRIORITA, o), K = Settimana.chiavi(s.tab, g), manca = false;
+    return TempoSmart.calcola(g, s.budget || s.minuti || 999, s.pri || PRIORITA, o);
+  }
+  function finita(id) {
+    var s = SEDUTE[id]; if (!s) return true;
+    var g = giornoDi(s); if (!g) return true;
+    var r = calcolaSeduta(s), K = Settimana.chiavi(s.tab, g), manca = false;
     r.blocchi.forEach(function (b, bi) {
       b.ex.forEach(function (x, ei) {
         if (!x.n) return;
@@ -223,7 +263,7 @@
     var ps = Settimana.parti(SEDUTE, sp.origine);
     if (!finita(ps[ps.length - 1])) return null;
     var pri = Settimana.priorita(PRIORITA, SEDUTE, SCHEDA, luogo, oggi(), Settimana.parti(SEDUTE, sp.origine)).pri;
-    var F = TempoSmart.calcola(sp.giorno, 999, pri, { fatto: sp.fatto, misura: PRIORITA });
+    var F = TempoSmart.calcola(sp.giorno, 999, pri, { fatto: sp.fatto, misura: PRIORITA, ritmo: ritmoOra().ritmo });
     if (F.stimolo - F.prima < 0.1) return null;
     sp.minuti = F.pieno; sp.daA = [Math.round(F.prima * 100), Math.round(F.stimolo * 100)];
     return sp;
@@ -243,7 +283,7 @@
     if (!r) r = s.ex[key] = { name: e.name, load: "", kg: null, done: [], tot: 0, reps: "", note: "" };
     if (x && x.n > 0) {
       var myo = !!x.myo;
-      if (!!r.myo !== myo) r.done = [];
+      if (!!r.myo !== myo) { r.done = []; r.t = []; }
       r.myo = myo; r.tot = myo ? 4 : x.n;
     }
     var load = caricoDi(key, e);
@@ -251,6 +291,8 @@
     return r;
   }
   function salva(s) { s.ts = Date.now(); salvaSedute(); }
+  // l'ora di ogni serie segnata (dal 30/11/2026): serve a misurare il tuo ritmo vero (ritmo.js)
+  function oraSerie(r, j, on) { if (!r.t) r.t = []; r.t[j] = on ? Date.now() : null; }
   // serie "efficaci": un myo-reps completo vale 2,5 serie, come nel motore
   function serieEff(r) {
     var d = (r && r.done) || [];
@@ -390,7 +432,11 @@
       '</b> negli ultimi 7 giorni: ' + rit.map(function (r) { return esc(NOMI_MUSCOLI[r.m].toLowerCase()) + ' ' + Math.round(r.copertura * 100) + '%'; }).join(', ') +
       ' della settimana prevista. ' + (entrano(R, rit) ? 'Oggi hanno più spazio.' :
         'Con questi minuti non ci stanno' + (daMinuti(rit) ? ': ci stanno da <b>' + daMinuti(rit) + '′</b>' : '') + ', o falle nella seconda parte.');
-    var opts = [[15, "lampo"], [25, "corta"], [35, "media"], [full, PARTE ? "tutto" : "completa"]].filter(function (o, i, a) { return i === a.length - 1 || o[0] < full; });
+    var opts = [[15, "lampo"], [30, "corta"], [45, "media"], [full, PARTE ? "tutto" : "completa"]].filter(function (o, i, a) { return i === a.length - 1 || o[0] < full; });
+    var rt = R.ritmo || 1, RI = ritmoOra();
+    $("#ritmo").innerHTML = rt > 1 ? 'Minuti veri, al tuo ritmo (<b>×' + fmtNum(Math.round(rt * 10) / 10) + '</b>): ' +
+      (RI.stima ? 'stima di partenza, si aggiusta da sola con le prossime sedute.' : RI.n === 1 ? 'misurato sulla tua ultima seduta.' : 'misurato sulle tue ultime ' + RI.n + ' sedute.') : '';
+    $("#ritmo").hidden = rt <= 1;
     $("#presets").innerHTML = opts.map(function (o) {
       return '<button type="button" data-v="' + o[0] + '" aria-pressed="' + (budget === o[0]) + '">' + o[0] + '′<small>' + o[1] + '</small></button>';
     }).join("");
@@ -483,7 +529,7 @@
       var ramp = b.ramp ? '<div class="ramp"><b>Prima: ramp-up</b> · bilanciere vuoto × 5' + (b.ramp >= 100 ? ' → × 3 al ~60%' : '') + '. Non conta come serie.</div>' :
         b.ex.some(function (x) { return x.n > 0 && x.e.k === "bil"; }) ? '<div class="ramp"><b>Prima: avvicinamento</b> · 1 × 5 a metà carico sul bilanciere. Non conta come serie.</div>' : '';
       ramp = avvisoBlocco(bi, b, "ramp") + ramp;
-      if (b.scarico) ramp = '<div class="ramp"><b>Prima: smonta</b> · i dischi del blocco prima servono qui: toglili prima di caricare (conta ~' + b.scarico + ' s).</div>' + ramp;
+      if (smonta(bi)) ramp = '<div class="ramp"><b>Prima: smonta</b> · i dischi del blocco prima servono qui: toglili prima di caricare.</div>' + ramp;
       return '<div class="block" data-b="' + bi + '"><div class="bh"><span>Blocco ' + n + ' · ' + (live > 1 ? 'superserie' : 'esercizio singolo') + '</span>' +
         '<span class="t">~' + Math.round(b.tempo / 60) + '′' + rest + '</span></div>' + ramp +
         b.ex.map(function (x, ei) { return exHTML(x, KEYS[bi][ei], bi, ei, s); }).join("") +
@@ -636,7 +682,7 @@
       c = exCtx(set);
       var s = assicuraSeduta(), r = assicuraEx(s, c.key, c.e, c.x), j = +set.dataset.j;
       var on = set.getAttribute("aria-pressed") !== "true";
-      r.done[j] = on; salva(s); Tasti.haptic();
+      r.done[j] = on; oraSerie(r, j, on); salva(s); Tasti.haptic();
       set.setAttribute("aria-pressed", on); set.textContent = on ? "✓" : set.dataset.txt;
       progresso(); tieniAcceso(); renderSelettori();
       if (on) recuperoAuto(c.bi, c.ei, j);
@@ -820,7 +866,7 @@
         '<div class="fhuge' + (big === "S" ? ' word' : '') + '" id="fbig">' + big + '</div><div class="ftarget">' + tgt + '</div>' +
         (it.j === 0 && e.k === "bil" ? (b.ramp ? '<div class="framp"><b>Prima: ramp-up</b> · bilanciere vuoto × 5' + (b.ramp >= 100 ? ' → × 3 al ~60%' : '') + '</div>'
           : '<div class="framp"><b>Prima: avvicinamento</b> · 1 × 5 a metà carico, non conta</div>') : '') +
-        (it.primo && b.scarico ? '<div class="framp"><b>Prima: smonta</b> · i dischi del blocco prima servono qui</div>' : '');
+        (it.primo && smonta(it.bi) ? '<div class="framp"><b>Prima: smonta</b> · i dischi del blocco prima servono qui</div>' : '');
       // il prossimo esercizio col suo carico: in superserie si preparano tutti e due prima di partire
       var pk = -1;
       for (var kk = 1; kk < F.q.length; kk++) {
@@ -925,7 +971,7 @@
   function segnaF() {
     var it = F.q[F.pos], x = R.blocchi[it.bi].ex[it.ei], key = KEYS[it.bi][it.ei];
     var gia = fatto(it), s = assicuraSeduta(), r = assicuraEx(s, key, x.e, x);
-    r.done[it.j] = true;
+    r.done[it.j] = true; if (!gia) oraSerie(r, it.j, true);
     if (F.pick != null) scriviRip(r, it.j, F.pick);
     salva(s); tieniAcceso(); Tasti.haptic();
     F.pick = null; F.pos = prossima(F.pos);

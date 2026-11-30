@@ -19,6 +19,9 @@
   var BASE = { bil: 20, met: 2, pla: 0 };
   var QUANTI = { bil: 1, met: 2, pla: 2 };   // attrezzi che hai
   var SCARICO = 45;               // secondi per smontare i dischi che servono al blocco dopo
+  // cambiare il carico di un attrezzo (30/11/2026): svitare e riavvitare i fermi, poi ogni disco tolto o messo
+  var FERMI = { bil: 10, met: 20, pla: 20 };   // secondi per attrezzo (manubri a vite: due fermi da svitare)
+  var DISCO = 4;                  // secondi per ogni disco tolto o messo
 
   function r2(x) { return Math.round(x * 100) / 100; }
   function num(s) { var m = String(s || "").replace(/,/g, ".").match(/(\d+(?:\.\d+)?)/); return m ? parseFloat(m[1]) : null; }
@@ -178,6 +181,46 @@
     if (!resta.length) return 0;
     return monta(resta.concat(pd)) ? 0 : SCARICO;
   }
+  /* Quanto ci vuole a passare dai carichi di un blocco a quelli del blocco dopo (30/11/2026).
+     montato: [{ tipo, peso, lato }] come esce da monta() (gli attrezzi come sono carichi adesso)
+     dopo: lista { e, load } del blocco dopo. → { sec, montato (lo stato nuovo) }
+     Ogni attrezzo che serve con un peso diverso da quello che ha: fermi + un tanto per disco spostato (sui due lati).
+     Un attrezzo che il blocco dopo non usa resta com'è. */
+  function ricarica(montato, dopo) {
+    var pd = pezziDi(dopo), nuovo = monta(pd);
+    if (!pd.length || !nuovo) return { sec: 0, montato: montato };
+    var liberi = montato.slice(), sec = 0;
+    nuovo.forEach(function (p) {
+      // lo stesso attrezzo già col peso giusto: niente da fare; se no il più vicino dello stesso tipo
+      var i = liberi.findIndex(function (q) { return q.tipo === p.tipo && Math.abs(q.peso - p.peso) < 1e-9; });
+      if (i < 0) {
+        var best = -1;
+        liberi.forEach(function (q, k) { if (q.tipo === p.tipo && (best < 0 || Math.abs(q.peso - p.peso) < Math.abs(liberi[best].peso - p.peso))) best = k; });
+        i = best;
+        var prima = i >= 0 ? liberi[i].lato : { norm: [0, 0, 0, 0], pla: [0, 0] }, mossi = 0;
+        for (var k = 0; k < 4; k++) mossi += Math.abs(prima.norm[k] - p.lato.norm[k]);
+        for (k = 0; k < 2; k++) mossi += Math.abs(prima.pla[k] - p.lato.pla[k]);
+        sec += FERMI[p.tipo] + DISCO * mossi * 2;
+      }
+      if (i >= 0) liberi.splice(i, 1);
+    });
+    // quello che il blocco dopo non tocca resta montato
+    var resto = liberi.filter(function (q) { return !nuovo.some(function (p) { return p.tipo === q.tipo; }); });
+    return { sec: sec, montato: nuovo.concat(resto) };
+  }
+  /* La matrice per il motore (opz.cambio): m[i][j] = secondi in più se il blocco j viene subito dopo il blocco i.
+     blocchi: [[{ e, load }]] nell'ordine della seduta. Si parte con tutto smontato; i blocchi saltati nel mezzo si
+     considerano fatti (approssimazione: la seduta va quasi sempre in ordine). */
+  function matrice(blocchi) {
+    var stato = [], m = [];
+    blocchi.forEach(function (b, i) {
+      stato[i] = ricarica(i ? stato[i - 1] : [], b).montato;
+    });
+    blocchi.forEach(function (a, i) {
+      m[i] = blocchi.map(function (b, j) { return j > i ? scarico(a, b) + ricarica(stato[i], b).sec : 0; });
+    });
+    return m;
+  }
   function insieme(es) { var p = pezziDi(es); return !p.length || !!monta(p); }
   // superserie che non si carica tutta insieme: per ogni esercizio, il carico più vicino (fino a 3 passi) che la
   // rende possibile lasciando gli altri come sono → [{ i, load }], il più vicino per esercizio
@@ -204,6 +247,7 @@
   }
 
   var API = { attrezzo: attrezzo, combinazioni: combinazioni, monta: monta, pezziDi: pezziDi, montaggio: montaggio,
-    vicino: vicino, scarico: scarico, insieme: insieme, aggiusta: aggiusta, costanti: { MAX_NORMALI: MAX_NORMALI, SCARICO: SCARICO, NORMALI: NORMALI, PLASTICA: PLASTICA } };
+    vicino: vicino, scarico: scarico, ricarica: ricarica, matrice: matrice, insieme: insieme, aggiusta: aggiusta,
+    costanti: { MAX_NORMALI: MAX_NORMALI, SCARICO: SCARICO, FERMI: FERMI, DISCO: DISCO, NORMALI: NORMALI, PLASTICA: PLASTICA } };
   if (typeof module !== "undefined") module.exports = API; else root.Dischi = API;
 })(this);

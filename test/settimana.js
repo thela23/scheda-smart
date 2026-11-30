@@ -104,7 +104,7 @@ const pr3 = W.priorita(PRI, Object.assign({ "2026-11-01_casa_C": seduta("2026-11
 if (Math.abs(pr3.copertura.quadricipiti - pr.copertura.quadricipiti) > 1e-9) P("una seduta di 19 giorni fa conta nella settimana");
 if (!(pr2.copertura.petto < pr.copertura.petto)) P("la seduta esclusa conta lo stesso");
 // gambe allenate quanto le braccia: nessun ritardo
-const pari = Object.assign({}, soloSu, { "2026-11-19_casa_C": seduta("2026-11-19", "C", [[0, 0, 3], [1, 0, 3], [1, 1, 3]]), "2026-11-18_casa_B": seduta("2026-11-18", "B", [[0, 0, 3], [4, 1, 3]]) });
+const pari = Object.assign({}, soloSu, { "2026-11-19_casa_C": seduta("2026-11-19", "C", [[0, 0, 3], [1, 0, 3], [1, 1, 3]]), "2026-11-18_casa_B": seduta("2026-11-18", "B", [[0, 0, 3], [1, 2, 3]]) });
 pr = W.priorita(PRI, pari, D.SCHEDA, "casa", "2026-11-20", []);
 if (pr.ritardo.some(r => /quadricipiti|glutei|femorali/.test(r.m))) P("gambe allenate ma segnate in ritardo: " + pr.ritardo.map(r => r.m).join(", "));
 // a 15′ con le gambe in ritardo il Giorno A rimette una gamba
