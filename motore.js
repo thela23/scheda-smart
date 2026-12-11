@@ -192,6 +192,8 @@
   }
 
   /* ---------- mosse possibili ---------- */
+  // g0._base = 1: protetti gli esercizi con base 1 (true); 2: anche quelli con base 2 («se ci sta»)
+  function protetto(g0, e) { return !!g0._base && !!e.base && (e.base === true ? 1 : e.base) <= g0._base; }
   function minimo(g0, e) { return g0._min2 === false ? 1 : Math.min(MIN_SERIE, e.n); }
   function mosseTaglio(g0, st) {
     var out = [];
@@ -206,9 +208,9 @@
       if (candMyo.length) out.push(function (s) { candMyo.forEach(function (i) { s.blocchi[bi].ex[i].myo = true; }); });
       b.ex.forEach(function (e, i) {
         var s0 = sb.ex[i];
-        if (s0.myo) out.push(function (s) { s.blocchi[bi].ex[i] = { n: 0, myo: false }; });
+        if (s0.myo) { if (!protetto(g0, e)) out.push(function (s) { s.blocchi[bi].ex[i] = { n: 0, myo: false }; }); }
         else if (s0.n > minimo(g0, e)) out.push(function (s) { s.blocchi[bi].ex[i].n--; });
-        else if (s0.n > 0 && !(g0._base && e.base)) out.push(function (s) { s.blocchi[bi].ex[i].n = 0; });       // sotto il minimo: via tutto
+        else if (s0.n > 0 && !protetto(g0, e)) out.push(function (s) { s.blocchi[bi].ex[i].n = 0; });       // sotto il minimo: via tutto
       });
     });
     return out;
@@ -288,20 +290,24 @@
      (lo slider ricalcola spesso). */
   var CACHE = typeof WeakMap !== "undefined" ? new WeakMap() : null;
   function sceltaBase(g0, m, pri, pieni, base) {
-    var libero = ottimizza(g0, m * 60, pri, pieni, base), o = null;
-    var gb = Object.assign({}, g0); gb._base = true;
-    var conBase = function (st) {
-      var s2 = clone(st);
-      gb.blocchi.forEach(function (b, bi) { b.ex.forEach(function (e, ei) { var x = s2.blocchi[bi].ex[ei]; if (e.base && e.n > 0 && x.n < minimo(gb, e)) x.n = minimo(gb, e); }); });
-      return s2;
-    };
-    var c = [ottimizza(gb, m * 60, pri, pieni, base), ottimizza(gb, m * 60, pri, pieni, base, conBase(zero(gb))),
-      ottimizza(gb, m * 60, pri, pieni, base, conBase(libero.st))]
-      .filter(function (x) { return x.T <= m * 60; })
-      .sort(function (a, b) { return b.P - a.P; });
-    if (c[0]) o = migliora(gb, m * 60, pri, pieni, base, c[0]);
-    if (o && o.P < libero.P - BASE_COSTO) o = null;     // seduta cortissima per il tuo ritmo: calcolo libero
-    return o || libero;
+    var libero = ottimizza(g0, m * 60, pri, pieni, base);
+    // prima con tutti i protetti; se non ci stanno (o costano troppo), solo i principali col carico (base 1)
+    var livelli = g0.blocchi.some(function (b) { return b.ex.some(function (e) { return e.base === 2; }); }) ? [2, 1] : [1];
+    for (var li = 0; li < livelli.length; li++) {
+      var gb = Object.assign({}, g0); gb._base = livelli[li];
+      var conBase = function (st) {
+        var s2 = clone(st);
+        gb.blocchi.forEach(function (b, bi) { b.ex.forEach(function (e, ei) { var x = s2.blocchi[bi].ex[ei]; if (protetto(gb, e) && e.n > 0 && !x.myo && x.n < minimo(gb, e)) x.n = minimo(gb, e); }); });
+        return s2;
+      };
+      var c = [ottimizza(gb, m * 60, pri, pieni, base), ottimizza(gb, m * 60, pri, pieni, base, conBase(zero(gb))),
+        ottimizza(gb, m * 60, pri, pieni, base, conBase(libero.st))]
+        .filter(function (x) { return x.T <= m * 60; })
+        .sort(function (a, b) { return b.P - a.P; });
+      var o = c[0] ? migliora(gb, m * 60, pri, pieni, base, c[0]) : null;
+      if (o && o.P >= libero.P - BASE_COSTO) return o;     // se no: seduta troppo corta per il tuo ritmo
+    }
+    return libero;
   }
   function pianoBase(gKey, g0, m, pri, pieni, base, opz) {
     var k = JSON.stringify([m, pri, opz && opz.cambio, opz && opz.ritmo, opz && opz.min2, opz && opz.fatto]);

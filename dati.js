@@ -10,7 +10,9 @@
  *   paio  quale coppia di manubri: "metallo" (impugnatura 2 kg, solo dischi normali) o "leggeri" (plastica,
  *         ~0 kg, prende anche i dischi piccoli da 2,5 e 1,25). Serve nelle superserie con due carichi diversi:
  *         si preparano tutte e due le coppie prima di partire (dal 16/10/2026)
- *   base  true = esercizio principale (progressione col carico): da 30′ in su il motore non lo toglie (dal 30/11/2026)
+ *   base  true = esercizio principale: da 30′ in su il motore non lo toglie (dal 30/11/2026; i cinque col carico, e dal
+ *         11/12/2026 lo sliding leg curl della B, perché coi 30′ i femorali restavano a ~2 serie a settimana).
+ *         base: 2 = protetto se ci sta: se con lui i principali col carico non stanno nel tempo, cede lui
  *   manubri  1 se l'esercizio usa un manubrio solo (rematore, single-leg RDL); se manca sono 2. Serve a dischi.js
  *         per sapere quanti dischi servono (dal 20/11/2026)
  * Blocco: rest = recupero in secondi · ramp = secondi di ramp-up se il blocco ha il primo bilanciere
@@ -19,7 +21,7 @@
  * Rinominare un esercizio spezza il suo storico (la chiave e' derivata dal nome).
  */
 var SCHEDA = {
-  versione: "v9.1 · 30/11/2026",
+  versione: "v9.2 · 11/12/2026",
   luoghi: {
     casa: {
       label: "Casa",
@@ -61,7 +63,7 @@ var SCHEDA = {
               m: { spalle_ant: 1, tricipiti: 0.5, spalle_lat: 0.5 } },
             { name: "Chin-up", v: "e1YSApl-QcM", n: 3, reps: "6–10", r: 8, k: "corpo", load: "corpo libero", rir: "1–2",
               cue: "Presa supina.", m: { dorsali: 1, bicipiti: 0.5 } },
-            { name: "Sliding leg curl con asciugamano", v: "p-V7uBUHeLc", v2: "gnb_hAG1dGY", n: 3, reps: "10–12", r: 11, k: "corpo", myo: true, load: "corpo libero", rir: "1",
+            { name: "Sliding leg curl con asciugamano", base: 2, v: "p-V7uBUHeLc", v2: "gnb_hAG1dGY", n: 3, reps: "10–12", r: 11, k: "corpo", myo: true, load: "corpo libero", rir: "1",
               cue: "Pavimento liscio, ponte tenuto, talloni al sedere, giù in 2–3 s. Più dura: una gamba → Nordic (＋).", m: { femorali: 1 } } ] },
           { rest: 60, ex: [
             { name: "Push-up Diamond", v: "_6AvEX9-k8E", n: 3, reps: "10–15", r: 12, k: "corpo", myo: true, load: "corpo libero", rir: "1–2",

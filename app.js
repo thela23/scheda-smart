@@ -560,13 +560,17 @@
     var rb = $("#reset"); rb.textContent = "Azzera seduta"; rb.classList.remove("danger"); delete rb.dataset.armed;
   }
 
+  // i minuti con cui si apre una seduta nuova: 30 (dal 11/12/2026 Francesco fa quasi sempre quella, e il più spesso
+  // possibile), o la completa se è più corta
+  var PARTENZA = 30;
+  function partenza() { return Math.max(minimo(), Math.min(full, PARTENZA)); }
   function scegli(l, ix, minuti) {
     luogo = l; dayIx = ix;
     full = calcolaOra(999).pieno;
     // se questa seduta è già iniziata, si riapre con i suoi minuti (se no le serie segnate non tornano col piano)
     var gia = sedutaOggi();
     if (!minuti && gia && gia.budget) minuti = gia.budget;
-    budget = minuti ? Math.max(minimo(), Math.min(full, minuti)) : full;
+    budget = minuti ? Math.max(minimo(), Math.min(full, minuti)) : partenza();
     renderAllena(); salvaUI();
   }
 
@@ -1434,7 +1438,7 @@
     luogo = l0; dayIx = giornoSuggerito(l0).ix;
     full = calcolaOra(999).pieno;
     var gia0 = sedutaOggi();
-    budget = gia0 && gia0.budget ? Math.max(minimo(), Math.min(full, gia0.budget)) : full;
+    budget = gia0 && gia0.budget ? Math.max(minimo(), Math.min(full, gia0.budget)) : partenza();
     mostra("allena");
   }
   riprendiTimer();

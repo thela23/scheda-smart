@@ -117,7 +117,8 @@ for (const g of D.SCHEDA.luoghi.casa.giorni) {
     if (R.secondi > min * 60 + 1) P(`${n}: dura ${(R.secondi / 60).toFixed(1)} min`);
     const somma = R.riscaldamento + R.blocchi.reduce((s, b) => s + b.tempo, 0);
     if (Math.abs(somma - R.secondi) > 1) P(`${n}: somma blocchi ${somma} ≠ ${R.secondi}`);
-    if (prev && R.stimolo < prev - 0.005) P(`${n}: stimolo scende dando più tempo`);
+    // a BASE_MIN entrano per forza gli esercizi principali: lì può scendere, al massimo di BASE_COSTO
+    if (prev && R.stimolo < prev - (min === M.costanti.BASE_MIN ? M.costanti.BASE_COSTO + 0.01 : 0.005)) P(`${n}: stimolo scende dando più tempo`);
     prev = R.stimolo;
     // «smonta» solo dove serve davvero: tra due blocchi di fila rimasti nella seduta che non stanno carichi insieme
     let ultimo = -1;

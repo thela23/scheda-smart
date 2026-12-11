@@ -51,8 +51,9 @@ for (const l of Object.keys(D.SCHEDA.luoghi)) for (const g of D.SCHEDA.luoghi[l]
       const tol = min === M.costanti.BASE_MIN ? M.costanti.BASE_COSTO + 0.01 : 0.005;
       if (R.stimolo < prev - tol) P(`${n} ×${rt} ${min}′: lo stimolo scende dando più tempo`);
       // da BASE_MIN in su, al ritmo di partenza, gli esercizi principali ci sono sempre (almeno 2 serie)
-      if (l === "casa" && rt === R0 && min >= M.costanti.BASE_MIN) R.blocchi.forEach(b => b.ex.forEach(x => {
-        if (x.e.base && x.n < Math.min(2, x.e.n)) P(`${n} ${min}′: ${x.e.name} tolto (${x.n} serie)`);
+      // (base 2, «se ci sta»: sempre almeno col ritmo misurato di Francesco, ~1,4 a dicembre 2026)
+      if (l === "casa" && (rt === R0 || rt === 1.3) && min >= M.costanti.BASE_MIN) R.blocchi.forEach(b => b.ex.forEach(x => {
+        if ((x.e.base === true || (x.e.base === 2 && rt <= 1.4)) && !x.myo && x.n < Math.min(2, x.e.n)) P(`${n} ×${rt} ${min}′: ${x.e.name} tolto (${x.n} serie)`);
       }));
       prev = R.stimolo;
       if (rt > 1) {
